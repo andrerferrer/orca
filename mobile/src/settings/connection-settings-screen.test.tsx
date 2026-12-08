@@ -1,4 +1,4 @@
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ConnectionSettingsScreen from './connection-settings-screen'
@@ -10,14 +10,24 @@ import {
   saveRelayBackgroundExtended
 } from '../storage/relay-background-preference'
 
-vi.mock(
-  './settings-screen-frame',
-  async () => (await import('../test-support/settings-chrome-test-double')).settingsFrameDouble
-)
-vi.mock(
-  '../components/list/ListGroup',
-  async () => (await import('../test-support/settings-chrome-test-double')).listGroupDouble
-)
+vi.mock('./settings-screen-frame', async () => {
+  const { createElement } = await import('react')
+  return {
+    SettingsScreen: ({ children }: { children: ReactNode }) =>
+      createElement('screen', null, children),
+    SettingsSection: ({ children, footer }: { children: ReactNode; footer?: string }) =>
+      createElement('section', null, children, footer),
+    SettingsNote: ({ children, error }: { children: ReactNode; error?: boolean }) =>
+      createElement('note', { error }, children)
+  }
+})
+vi.mock('../components/list/ListGroup', async () => {
+  const { createElement } = await import('react')
+  return {
+    ListRow: ({ title, accessory }: { title: string; accessory?: ReactNode }) =>
+      createElement('row', null, title, accessory)
+  }
+})
 vi.mock('../components/controls/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
 vi.mock('expo-router', () => ({ useRouter: () => ({ back() {} }) }))
 vi.mock('../theme/use-mobile-color-scheme', () => ({ useMobileColorScheme: () => 'dark' }))
