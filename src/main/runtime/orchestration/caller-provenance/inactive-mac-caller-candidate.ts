@@ -53,43 +53,94 @@ export type InactiveMacCallerCandidate = Readonly<{
   originalSessionId: string
 }>
 
-const snapshotKeys = [
-  'platform',
-  'agent',
-  'source',
-  'rootCount',
-  'rootVerdict',
-  'origin',
-  'hostInstallationId',
-  'runtimeId',
-  'terminalHandle',
-  'ptyId',
-  'ptyIncarnation',
-  'processIncarnation',
-  'paneKey',
-  'worktreeId',
-  'rootPid',
-  'rootStartSeconds',
-  'rootStartMicroseconds',
-  'agentPid',
-  'agentStartSeconds',
-  'agentStartMicroseconds',
-  'providerKey',
-  'rowRevision',
-  'identityGeneration',
-  'connected',
-  'runtimeObserved',
-  'fallback',
-  'sleeping',
-  'restoredUnconfirmed',
-  'providerSessionOnly',
-  'ended',
-  'suspended',
-  'restored',
-  'reattachConfirmed',
-  'launchTokenHash',
-  'rootBinding'
-] as const satisfies readonly (keyof HostCallerRootSnapshot)[]
+const snapshotFieldTypes = {
+  platform: 'string',
+  agent: 'string',
+  source: 'string',
+  rootCount: 'number',
+  rootVerdict: 'string',
+  origin: 'string',
+  hostInstallationId: 'string',
+  runtimeId: 'string',
+  terminalHandle: 'string',
+  ptyId: 'string',
+  ptyIncarnation: 'string',
+  processIncarnation: 'string',
+  paneKey: 'string',
+  worktreeId: 'string',
+  rootPid: 'number',
+  rootStartSeconds: 'number',
+  rootStartMicroseconds: 'number',
+  agentPid: 'number',
+  agentStartSeconds: 'number',
+  agentStartMicroseconds: 'number',
+  providerKey: 'string',
+  rowRevision: 'number',
+  identityGeneration: 'number',
+  connected: 'boolean',
+  runtimeObserved: 'boolean',
+  fallback: 'boolean',
+  sleeping: 'boolean',
+  restoredUnconfirmed: 'boolean',
+  providerSessionOnly: 'boolean',
+  ended: 'boolean',
+  suspended: 'boolean',
+  restored: 'boolean',
+  reattachConfirmed: 'boolean',
+  launchTokenHash: 'string',
+  rootBinding: 'string'
+} as const satisfies Record<keyof HostCallerRootSnapshot, 'string' | 'number' | 'boolean'>
+
+const snapshotFields = Object.entries(snapshotFieldTypes)
+
+function detachedSnapshot(value: HostCallerRootSnapshot | null): HostCallerRootSnapshot | null {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Reflect.ownKeys(value).length !== snapshotFields.length
+  ) {
+    return null
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value)
+  if (
+    !snapshotFields.every(([key, fieldType]) => {
+      const descriptor = descriptors[key]
+      return (
+        descriptor?.enumerable === true &&
+        'value' in descriptor &&
+        typeof descriptor.value === fieldType
+      )
+    })
+  ) {
+    return null
+  }
+  return { ...value }
+}
+
+function detachedMintResult(
+  value: { id: string; generation: number } | null
+): { id: string; generation: number } | null {
+  if (!value || typeof value !== 'object' || Reflect.ownKeys(value).length !== 2) {
+    return null
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value)
+  const id = descriptors.id
+  const generation = descriptors.generation
+  if (
+    id?.enumerable !== true ||
+    !('value' in id) ||
+    typeof id.value !== 'string' ||
+    id.value.length === 0 ||
+    generation?.enumerable !== true ||
+    !('value' in generation) ||
+    typeof generation.value !== 'number' ||
+    !Number.isSafeInteger(generation.value) ||
+    generation.value < 0
+  ) {
+    return null
+  }
+  return { id: id.value, generation: generation.value }
+}
 
 function validBirth(seconds: number, microseconds: number): boolean {
   return (
@@ -130,25 +181,24 @@ function eligible(snapshot: HostCallerRootSnapshot | null): snapshot is HostCall
     snapshot.rowRevision >= 0 &&
     Number.isSafeInteger(snapshot.identityGeneration) &&
     snapshot.identityGeneration >= 0 &&
-    snapshot.connected &&
-    snapshot.runtimeObserved &&
-    !snapshot.fallback &&
-    !snapshot.sleeping &&
-    !snapshot.restoredUnconfirmed &&
-    !snapshot.providerSessionOnly &&
-    !snapshot.ended &&
-    !snapshot.suspended &&
-    (!snapshot.restored || snapshot.reattachConfirmed) &&
+    snapshot.connected === true &&
+    snapshot.runtimeObserved === true &&
+    snapshot.fallback === false &&
+    snapshot.sleeping === false &&
+    snapshot.restoredUnconfirmed === false &&
+    snapshot.providerSessionOnly === false &&
+    snapshot.ended === false &&
+    snapshot.suspended === false &&
+    ((snapshot.restored === false && snapshot.reattachConfirmed === false) ||
+      (snapshot.restored === true && snapshot.reattachConfirmed === true)) &&
     snapshot.launchTokenHash
   )
 }
 
 function sameSnapshot(left: HostCallerRootSnapshot, right: HostCallerRootSnapshot): boolean {
-  return (
-    Object.keys(left).length === snapshotKeys.length &&
-    Object.keys(right).length === snapshotKeys.length &&
-    snapshotKeys.every((key) => left[key] === right[key])
-  )
+  const leftFields = Object.getOwnPropertyDescriptors(left)
+  const rightFields = Object.getOwnPropertyDescriptors(right)
+  return snapshotFields.every(([key]) => leftFields[key]?.value === rightFields[key]?.value)
 }
 
 // The reader and mint callback must be host-owned; no production caller is wired to this candidate.
@@ -156,14 +206,19 @@ export async function deriveInactiveMacCallerCandidate(
   readHostRoot: () => Promise<HostCallerRootSnapshot | null>,
   mintHostIdentity: (providerKey: string) => Promise<{ id: string; generation: number } | null>
 ): Promise<InactiveMacCallerCandidate | null> {
-  const before = await readHostRoot()
+  const before = detachedSnapshot(await readHostRoot())
   if (!eligible(before)) {
     return null
   }
-  const minted = await mintHostIdentity(before.providerKey)
-  const after = await readHostRoot()
+  const mintedResult = await mintHostIdentity(before.providerKey)
+  const minted = detachedMintResult(mintedResult)
+  const after = detachedSnapshot(await readHostRoot())
+  const currentMinted = detachedMintResult(mintedResult)
   if (
-    !minted?.id ||
+    !minted ||
+    !currentMinted ||
+    minted.id !== currentMinted.id ||
+    minted.generation !== currentMinted.generation ||
     minted.generation !== before.identityGeneration ||
     !eligible(after) ||
     !sameSnapshot(before, after)
