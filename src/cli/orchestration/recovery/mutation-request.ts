@@ -30,7 +30,7 @@ export async function callOrchestrationMutation<TResult>(
   // exactly one, replay-only, and only to a runtime that proves it enforces that.
   let timedOut = false
   for (let delayMs = 1_000; ; delayMs = Math.min(delayMs * 2, MAX_RETRY_DELAY_MS)) {
-    const replayOnly = timedOut && sentError !== undefined
+    const replayOnly = retryRequest !== undefined || (timedOut && sentError !== undefined)
     try {
       return requestId
         ? await client.call<TResult>(method, params, {

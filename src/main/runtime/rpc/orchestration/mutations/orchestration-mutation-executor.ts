@@ -292,7 +292,8 @@ export class OrchestrationMutationExecutor {
       if (
         !recordedResult &&
         (!(isPromptMutation || CHECKPOINT_RESUMED_METHODS.has(method)) || !effectPossible) &&
-        !(error instanceof OrchestrationError && error.code === 'operation_unknown')
+        !(error instanceof OrchestrationError && error.code === 'operation_unknown') &&
+        !(atomicWorkerAcceptance && db.getMutationReceipt(callerFingerprint, requestId))
       ) {
         db.discardPendingMutationReceipt(callerFingerprint, requestId)
         // A prompt that kept no receipt was refused before any byte could reach its terminal.
