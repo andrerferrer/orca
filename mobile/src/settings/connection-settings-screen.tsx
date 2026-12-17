@@ -8,11 +8,9 @@ import {
   loadRelayBackgroundExtended,
   saveRelayBackgroundExtended
 } from '../storage/relay-background-preference'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { SettingsNote, SettingsScreen, SettingsSection } from './settings-screen-frame'
 
 export default function ConnectionSettingsScreen({ onBack }: { onBack?: () => void }) {
-  useMobileColorScheme()
   const t = useMobileTranslation()
   const router = useRouter()
   const [extended, setExtended] = useState<boolean | null>(null)

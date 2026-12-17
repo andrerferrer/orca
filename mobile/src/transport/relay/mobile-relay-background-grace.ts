@@ -5,8 +5,9 @@ import type { ScheduleTimer } from '../../platform/timer-scheduler'
 // Retain a healthy Relay briefly across routine app switches without waking the app.
 export const RELAY_BACKGROUND_GRACE_MS = 30_000
 export const EXTENDED_RELAY_BACKGROUND_GRACE_MS = 1_800_000
-// If a retained Relay stays completely silent after foreground return, hedge a parallel replacement dial instead of waiting 4s for liveness timeout.
-export const RELAY_FOREGROUND_HEDGE_MS = 750
+// A retained Relay silent this long after the foreground probe gets a parallel replacement dial instead
+// of waiting out the 4s liveness timeout; a live splice answers within one round trip.
+export const RELAY_FOREGROUND_HEDGE_MS = 500
 
 type RelayBackgroundGraceDependencies = {
   now: () => number
@@ -25,11 +26,10 @@ export class MobileRelayBackgroundGraceTimer {
     private readonly onExpired: () => void
   ) {}
 
-  arm(): void {
+  arm(): boolean {
     this.clear()
-    const duration = this.dependencies.extendBackgroundGrace?.()
-      ? EXTENDED_RELAY_BACKGROUND_GRACE_MS
-      : RELAY_BACKGROUND_GRACE_MS
+    const extended = this.dependencies.extendBackgroundGrace?.() ?? false
+    const duration = extended ? EXTENDED_RELAY_BACKGROUND_GRACE_MS : RELAY_BACKGROUND_GRACE_MS
     this.deadlineAt = this.dependencies.now() + duration
     const generation = this.generation
     this.timer = this.dependencies.setTimer(() => {
@@ -40,6 +40,7 @@ export class MobileRelayBackgroundGraceTimer {
       this.deadlineAt = null
       this.onExpired()
     }, duration)
+    return extended
   }
 
   consumeExpired(): boolean {
@@ -59,13 +60,14 @@ export class MobileRelayBackgroundGraceTimer {
 }
 
 type Clearable = { clear(): void }
-type DirectProbe = Clearable & { schedule(delayMs?: number): void }
+type DirectProbe = Clearable & { schedule(delayMs?: number): void; pause(): void }
 type DirectGrace = Clearable & { arm(): void; stop(): void }
 
 export class MobileRelayBackgroundGrace {
   private foregroundState = true
   private resumedFromBackground = true
   private retainedRelaySuspended = false
+  private retainedRelayExtended = false
   private readonly timer: MobileRelayBackgroundGraceTimer
   private hedgeTimer: ReturnType<typeof setTimeout> | null = null
   private hedgeGeneration = 0
@@ -94,9 +96,11 @@ export class MobileRelayBackgroundGrace {
     const wasForeground = this.foregroundState
     this.foregroundState = foreground
     if (foreground) {
-      // Do not tear down a retained Relay on return when OS suspension delayed the grace timer:
-      // probe + foreground hedge verify a live socket without disconnecting or seamlessly replace a dead one.
+      // Probe a normal retained Relay on return; enforce the opted-in 30-minute limit even if the OS paused its timer.
       const graceExpired = this.timer.consumeExpired()
+      if (graceExpired && this.retainedRelayExtended) {
+        this.suspendRelay()
+      }
       // Consume a genuine background return once even if route focus already flipped foregroundState.
       const isBackgroundReturn = fromBackground && (!wasForeground || !this.resumedFromBackground)
       if (isBackgroundReturn) {
@@ -183,11 +187,11 @@ export class MobileRelayBackgroundGrace {
     this.retainedRelaySuspended = false
     const retainsRelay =
       this.logical.getActivePath() === 'relay' && this.logical.getState() === 'connected'
-    this.directProbe.clear()
+    this.directProbe.pause()
     this.directGrace.clear()
     this.logical.setRecoveryPath(null)
     if (retainsRelay) {
-      this.timer.arm()
+      this.retainedRelayExtended = this.timer.arm()
       return
     }
     this.relayReconnect.clear()
