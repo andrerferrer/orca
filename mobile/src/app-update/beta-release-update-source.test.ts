@@ -9,9 +9,9 @@ import {
 } from './beta-release-update-source'
 
 // Recorded from api.github.com/repos/andrerferrer/orca/releases on 2026-11-05, trimmed to the fields read.
-const releases = JSON.parse(
+const releases: unknown = JSON.parse(
   readFileSync(new URL('./fixtures/github-orca-beta-releases.json', import.meta.url), 'utf8')
-) as unknown
+)
 
 const RELEASES_URL = 'https://api.github.com/repos/andrerferrer/orca/releases?per_page=30'
 const config = {
