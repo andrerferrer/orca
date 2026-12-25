@@ -15,7 +15,7 @@ describe('MobileRelayBackgroundGraceTimer', () => {
       {
         now: Date.now,
         setTimer: (handler, ms) => setTimeout(handler, ms),
-        clearTimer: (handle) => clearTimeout(handle),
+        clearTimer: clearTimeout,
         extendBackgroundGrace: () => true
       },
       onExpired

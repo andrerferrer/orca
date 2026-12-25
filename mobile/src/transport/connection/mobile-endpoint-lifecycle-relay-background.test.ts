@@ -32,8 +32,10 @@ vi.mock('../relay/mobile-relay-rpc-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../relay/mobile-relay-rpc-session')>()),
   connectMobileRelayRpcSession: (...args: unknown[]) => openRelayMock(...args)
 }))
-vi.mock('../hosts/mobile-relay-credential-bundle', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../hosts/mobile-relay-credential-bundle')>()),
+vi.mock('../../host-credentials/mobile-relay-credential-bundle', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../host-credentials/mobile-relay-credential-bundle')
+  >()),
   readMobileRelayCredentialBundle: (...args: unknown[]) => readBundleMock(...args),
   writeMobileRelayCredentialBundle: vi.fn(async () => {})
 }))
