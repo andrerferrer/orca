@@ -38,7 +38,7 @@ export async function macPeerDescendsFrom(
   }
 }
 
-// Node and Bun expose an accepted socket's descriptor only on its handle.
+// Passing the Socket itself as stdio would make Node stop reading the request.
 function openDescriptor(socket: Socket): number | null {
   const handle: unknown = socket.destroyed ? null : Reflect.get(socket, '_handle')
   const fd: unknown = handle && typeof handle === 'object' ? Reflect.get(handle, 'fd') : null
