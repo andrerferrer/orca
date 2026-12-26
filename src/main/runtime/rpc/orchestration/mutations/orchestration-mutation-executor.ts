@@ -292,6 +292,7 @@ export class OrchestrationMutationExecutor {
         !recordedResult &&
         (!(isPromptMutation || CHECKPOINT_RESUMED_METHODS.has(method)) || !effectPossible) &&
         !(error instanceof OrchestrationError && error.code === 'operation_unknown') &&
+        // A worker start writes its receipt only on acceptance; dropping it would let a retry start another.
         !(
           atomicWorkerAcceptance &&
           db.mutationReceipts.getMutationReceipt(callerFingerprint, requestId)
