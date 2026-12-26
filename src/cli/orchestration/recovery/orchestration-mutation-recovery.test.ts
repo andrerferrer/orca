@@ -143,6 +143,24 @@ describe('orchestration mutation recovery', () => {
     expect((result.data as { recovery: object }).recovery).not.toHaveProperty('retryCommand')
   })
 
+  it('reissues a worker start that was never sent without the replay-only flag', () => {
+    const originalCommand = ['orca', 'orchestration', 'worker-start', '--task', 'task_1']
+    const error = new RuntimeClientError('runtime_timeout', 'timed out', {
+      orchestrationRequestId: 'request_unsent',
+      originalCommand
+    })
+
+    const result = orchestrationMutationRecoveryError(error, {
+      unsent: true,
+      method: 'orchestration.workerStart'
+    }) as RuntimeClientError
+
+    expect(result.data).toMatchObject({
+      recovery: { disposition: 'not_sent', retryCommand: originalCommand }
+    })
+    expect(result.message).not.toContain('--retry-request')
+  })
+
   it('renders for the active Windows shell instead of ComSpec, which every Windows shell inherits', () => {
     const command = ['orca', 'send', "--note=it's 100%"]
     const comSpec = { ComSpec: 'C:\\Windows\\System32\\cmd.exe' }

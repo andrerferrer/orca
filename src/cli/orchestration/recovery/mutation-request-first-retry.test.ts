@@ -22,7 +22,7 @@ type Frame = {
 let profile: string
 let runtimeId: string
 let responseRuntimeId: string
-let replayCapable: boolean
+let replayCapabilities: string[]
 let frames: Frame[]
 let connectionCount: number
 let server: ReturnType<typeof createServer>
@@ -36,7 +36,8 @@ beforeEach(async () => {
     : join(profile, 'runtime.sock')
   runtimeId = 'retry-fixture-runtime'
   responseRuntimeId = runtimeId
-  replayCapable = false
+  // A host from before worker-start replays: it enforces replay-only for other mutations only.
+  replayCapabilities = ['orchestration.replay-only-retry.v1']
   frames = []
   connectionCount = 0
   server = createServer((socket) => {
@@ -53,10 +54,7 @@ beforeEach(async () => {
         const result =
           frame.method === 'status.get'
             ? {
-                capabilities: [
-                  ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY,
-                  ...(replayCapable ? ['orchestration.replay-only-retry.v1'] : [])
-                ]
+                capabilities: [ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY, ...replayCapabilities]
               }
             : { state: 'ready' }
         const reply = `${JSON.stringify({ id: frame.id, ok: true, result, _meta: { runtimeId: responseRuntimeId } })}\n`
@@ -108,7 +106,7 @@ test('an incapable recipient receives only same-connection status and refuses th
 })
 
 test('a capable recipient receives exactly one version-2 replay with the original key', async () => {
-  replayCapable = true
+  replayCapabilities = ['orchestration.worker-start-replay-only.v1']
   await expect(
     callOrchestrationMutation(client, flags, 'orchestration.workerStart', params)
   ).resolves.toMatchObject({ result: { state: 'ready' } })
@@ -123,7 +121,7 @@ test('a capable recipient receives exactly one version-2 replay with the origina
 })
 
 test('a changed runtime identity refuses before sending worker-start bytes', async () => {
-  replayCapable = true
+  replayCapabilities = ['orchestration.worker-start-replay-only.v1']
   responseRuntimeId = 'replacement-runtime'
   const refusal = await callOrchestrationMutation(
     client,
@@ -134,4 +132,15 @@ test('a changed runtime identity refuses before sending worker-start bytes', asy
   expect(frames.map(({ method }) => method)).toEqual(['status.get'])
   expect(refusal).toBeInstanceOf(RuntimeClientError)
   expect(refusal).toMatchObject({ code: 'runtime_unavailable' })
+})
+
+test('an explicit retry of another mutation stays an ordinary keyed resend', async () => {
+  await callOrchestrationMutation(client, flags, 'orchestration.taskCreate', { spec: 'Task' })
+  expect(frames).toMatchObject([
+    {
+      method: 'orchestration.taskCreate',
+      orchestrationRequestId: key,
+      orchestrationContractVersion: 1
+    }
+  ])
 })

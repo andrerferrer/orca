@@ -14,10 +14,12 @@ export function orchestrationMigrationFence(
   meta: RpcEnvelopeMeta
 ): RpcResponse | undefined {
   let reason: OrchestrationMigrationReason | undefined
-  // Before the read and legacy routes: replay-only is admitted for its one producer, nothing else.
+  // Before the read and legacy routes: replay-only is admitted for its keyed producers, nothing else.
   if (isReplayOnlyRequest(request)) {
     reason =
-      isKeyedWorkerDone(request) || isKeyedAgentSend(request)
+      isKeyedWorkerDone(request) ||
+      isKeyedCall(request, 'agent.send') ||
+      isKeyedCall(request, 'orchestration.workerStart')
         ? undefined
         : 'client_contract_unsupported'
   } else if (!isOrchestrationMutation(request.method, request.params)) {
@@ -41,10 +43,10 @@ export function orchestrationMigrationFence(
   )
 }
 
-/** An `agent send --retry-request`, which may only replay the receipt of its original request. */
-function isKeyedAgentSend(request: RpcRequest): boolean {
+/** A `--retry-request` rerun, which may only replay the receipt of its original request. */
+function isKeyedCall(request: RpcRequest, method: string): boolean {
   return (
-    request.method === 'agent.send' &&
+    request.method === method &&
     typeof request.orchestrationRequestId === 'string' &&
     request.orchestrationRequestId.length > 0
   )
@@ -54,9 +56,7 @@ function isKeyedAgentSend(request: RpcRequest): boolean {
 function isKeyedWorkerDone(request: RpcRequest): boolean {
   const params: unknown = request.params
   return (
-    request.method === 'orchestration.send' &&
-    typeof request.orchestrationRequestId === 'string' &&
-    request.orchestrationRequestId.length > 0 &&
+    isKeyedCall(request, 'orchestration.send') &&
     typeof params === 'object' &&
     params !== null &&
     'type' in params &&

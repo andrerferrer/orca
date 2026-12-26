@@ -1,4 +1,3 @@
-import { ORCHESTRATION_REPLAY_ONLY_RETRY_RUNTIME_CAPABILITY } from '../../../shared/orchestration/orchestration-runtime-capabilities'
 import { RETRY_NOT_REPLAYABLE_CODE } from '../../../shared/orchestration/orchestration-retry-request-id'
 import type { RuntimeRequestSelection } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { RuntimeClientError } from '../../runtime/connection/types'
@@ -8,10 +7,13 @@ import { RuntimeClientError } from '../../runtime/connection/types'
  * the replay only if that runtime enforces replay-only. A release without the contract fence
  * would run the replay as a new send, so an unproven recipient gets nothing.
  */
-export function replayOnlyRecipientCheck(params: unknown): RuntimeRequestSelection {
+export function replayOnlyRecipientCheck(
+  params: unknown,
+  requiredCapability: string
+): RuntimeRequestSelection {
   return {
     paramsForStatus: (status) => {
-      if (advertisesReplayOnly(status)) {
+      if (advertises(status, requiredCapability)) {
         return params
       }
       throw new RuntimeClientError(
@@ -23,13 +25,10 @@ export function replayOnlyRecipientCheck(params: unknown): RuntimeRequestSelecti
   }
 }
 
-function advertisesReplayOnly(status: unknown): boolean {
+function advertises(status: unknown, capability: string): boolean {
   if (typeof status !== 'object' || status === null || !('capabilities' in status)) {
     return false
   }
   const { capabilities } = status
-  return (
-    Array.isArray(capabilities) &&
-    capabilities.includes(ORCHESTRATION_REPLAY_ONLY_RETRY_RUNTIME_CAPABILITY)
-  )
+  return Array.isArray(capabilities) && capabilities.includes(capability)
 }
