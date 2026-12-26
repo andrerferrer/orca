@@ -153,12 +153,12 @@ describe('orchestration mutation recovery', () => {
     const result = orchestrationMutationRecoveryError(error, {
       unsent: true,
       method: 'orchestration.workerStart'
-    }) as RuntimeClientError
-
-    expect(result.data).toMatchObject({
-      recovery: { disposition: 'not_sent', retryCommand: originalCommand }
     })
-    expect(result.message).not.toContain('--retry-request')
+
+    expect(result).toMatchObject({
+      data: { recovery: { disposition: 'not_sent', retryCommand: originalCommand } }
+    })
+    expect(String(result)).not.toContain('--retry-request')
   })
 
   it('renders for the active Windows shell instead of ComSpec, which every Windows shell inherits', () => {
