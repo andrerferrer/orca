@@ -8,7 +8,7 @@ import { replayOnlyRecipientCheck } from './replay-only-recipient'
 import {
   ORCHESTRATION_REPLAY_ONLY_RETRY_RUNTIME_CAPABILITY,
   ORCHESTRATION_WORKER_START_REPLAY_ONLY_RUNTIME_CAPABILITY
-} from '../../../shared/orchestration/orchestration-runtime-capabilities'
+} from '#shared/orchestration/orchestration-runtime-capabilities'
 
 const MAX_RETRY_DELAY_MS = 15_000
 
