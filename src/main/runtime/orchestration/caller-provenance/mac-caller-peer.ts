@@ -32,7 +32,8 @@ export async function macPeerDescendsFrom(
       timeoutMs: HELPER_TIMEOUT_MS
     })
     return code === 0
-  } catch {
+  } catch (error) {
+    console.warn('[caller-provenance] could not run the caller peer helper:', error)
     return false
   }
 }
