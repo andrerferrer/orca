@@ -3,7 +3,7 @@ import { runProcess } from '@orca/process-host'
 import {
   resolveProcessQueryBinaryPath,
   type DarwinHelperBinary
-} from '../../../../shared/process-observation/darwin/process-query-binary-path'
+} from '#shared/process-observation/darwin/process-query-binary-path'
 import type { MacProcessBirth } from './mac-session-caller'
 
 const CALLER_PEER_BINARY: DarwinHelperBinary = {

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
-import { agentSessionLeaseAdmitsWriter } from '../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import { agentSessionLeaseAdmitsWriter } from '#shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import { structuredWorkerHostScope } from '../terminal-authority/structured-sessions/structured-worker-identity'
 
 export type MacProcessBirth = Readonly<{ pid: number; startSeconds: number }>
