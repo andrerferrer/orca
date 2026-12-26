@@ -31,7 +31,7 @@ test('a worker-start failure after durable acceptance retains the original recei
       if (!mutation || !activeRunId) {
         throw new Error('missing mutation or Run')
       }
-      db.createStartingWorkerDispatch({
+      db.workerStarts.createStartingWorkerDispatch({
         creator: { kind: 'system' },
         maxDepth: Number.MAX_SAFE_INTEGER,
         taskSpec: 'Original spec',
@@ -42,10 +42,10 @@ test('a worker-start failure after durable acceptance retains the original recei
       throw new Error('lost response after acceptance')
     })
   ).rejects.toThrow('lost response after acceptance')
-  const caller = db.getLocalMutationCallerFingerprint()
+  const caller = db.mutationReceipts.getLocalMutationCallerFingerprint()
   expect(caller).toBeTruthy()
   const reopened = harness.reopenDatabase()
-  expect(reopened.getMutationReceipt(caller!, request.orchestrationRequestId)?.state).toBe(
+  expect(reopened.mutationReceipts.getMutationReceipt(caller!, request.orchestrationRequestId)?.state).toBe(
     'pending'
   )
   await expect(
