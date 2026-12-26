@@ -19,6 +19,7 @@ import { RpcDispatcher } from '../../dispatcher'
 import { ORCHESTRATION_METHODS } from '../../methods/orchestration/orchestration'
 
 import { createOrchestrationRpcHarness } from '../../methods/orchestration/rpc-test-harness'
+import { createWorkerReleaseFixture } from '../../methods/orchestration/worker/release/worker-release.test-fixture'
 import { isRecord } from '#shared/validation/record'
 
 const WORKER_PANE_KEY = 'tab_worker:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
@@ -204,4 +205,42 @@ describe('worker_done retry after a possibly delivered timeout', () => {
     ).toBeUndefined()
     expect(receiptCount(db)).toBe(ledgerBeforeRetry)
   })
+})
+
+it('an explicit worker-start retry replays the accepted worker and never starts another', async () => {
+  const { db, runtime } = createWorkerReleaseFixture()
+  try {
+    const dispatcher = new RpcDispatcher({ runtime, methods: ORCHESTRATION_METHODS })
+    const start: RpcRequest = {
+      id: 'rpc_worker_start',
+      authToken: 'test-token',
+      method: 'orchestration.workerStart',
+      params: { from: 'term_coord', spec: 'Start once', agent: 'codex' },
+      orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
+      orchestrationRequestId: 'mutation_worker_start'
+    }
+    const original = await dispatcher.dispatch(start)
+    expect(original).toMatchObject({ ok: true, result: { state: 'ready' } })
+    const dispatchId =
+      original.ok && isRecord(original.result) ? original.result.dispatchId : undefined
+
+    const retry = {
+      ...start,
+      orchestrationContractVersion: ORCHESTRATION_REPLAY_ONLY_CONTRACT_VERSION
+    }
+    expect(await dispatcher.dispatch(retry)).toMatchObject({
+      ok: true,
+      result: { dispatchId, mutation: { requestId: 'mutation_worker_start', replayed: true } }
+    })
+    expect(
+      await dispatcher.dispatch({ ...retry, orchestrationRequestId: 'mutation_evicted' })
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'retry_not_replayable', data: { reason: 'receipt_absent' } }
+    })
+    expect(db.db.prepare('SELECT COUNT(*) AS n FROM dispatch_contexts').get()).toEqual({ n: 1 })
+  } finally {
+    db.close()
+    vi.restoreAllMocks()
+  }
 })

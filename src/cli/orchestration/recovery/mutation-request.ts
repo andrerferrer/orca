@@ -5,6 +5,10 @@ import { readRetryRequestFlag } from './retry-request-flag'
 import { orchestrationMutationRecoveryError } from './orchestration-mutation-recovery'
 import { isReplyLost, isRequestUnsent } from '../../runtime/connection/client-error-recovery'
 import { replayOnlyRecipientCheck } from './replay-only-recipient'
+import {
+  ORCHESTRATION_REPLAY_ONLY_RETRY_RUNTIME_CAPABILITY,
+  ORCHESTRATION_WORKER_START_REPLAY_ONLY_RUNTIME_CAPABILITY
+} from '#shared/orchestration/orchestration-runtime-capabilities'
 
 const MAX_RETRY_DELAY_MS = 15_000
 
@@ -19,6 +23,8 @@ export async function callOrchestrationMutation<TResult>(
   // Reuse one request id so retries replay the mutation instead of applying it twice.
   const retryRequest = readRetryRequestFlag(flags)
   const requestId = retryRequest ?? (retryBudgetMs > 0 ? randomUUID() : undefined)
+  // The first start may have run without leaving a receipt, so its retry must never run anew.
+  const retriesWorkerStart = retryRequest !== undefined && method === 'orchestration.workerStart'
   // A monotonic clock, so a wall-clock step neither stretches nor cuts the budget.
   const deadline = performance.now() + retryBudgetMs
   let sentError: RuntimeClientError | undefined
@@ -28,7 +34,7 @@ export async function callOrchestrationMutation<TResult>(
   // exactly one, replay-only, and only to a runtime that proves it enforces that.
   let replyLost = false
   for (let delayMs = 1_000; ; delayMs = Math.min(delayMs * 2, MAX_RETRY_DELAY_MS)) {
-    const replayOnly = replyLost && sentError !== undefined
+    const replayOnly = retriesWorkerStart || (replyLost && sentError !== undefined)
     try {
       return requestId
         ? await client.call<TResult>(method, params, {
@@ -37,7 +43,12 @@ export async function callOrchestrationMutation<TResult>(
             ...(replayOnly
               ? {
                   orchestrationReplayOnly: true as const,
-                  requestSelection: replayOnlyRecipientCheck(params)
+                  requestSelection: replayOnlyRecipientCheck(
+                    params,
+                    retriesWorkerStart
+                      ? ORCHESTRATION_WORKER_START_REPLAY_ONLY_RUNTIME_CAPABILITY
+                      : ORCHESTRATION_REPLAY_ONLY_RETRY_RUNTIME_CAPABILITY
+                  )
                 }
               : {})
           })

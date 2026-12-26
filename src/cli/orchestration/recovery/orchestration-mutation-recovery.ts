@@ -44,8 +44,10 @@ export function orchestrationMutationRecoveryError(
     : undefined
   const safeData = { ...data }
   delete safeData.originalCommand
+  // A worker-start retry only replays, so one that never left must run as a new start.
+  const startsAnew = unsent && method === 'orchestration.workerStart'
   const retryCommand = originalCommand
-    ? [...originalCommand, '--retry-request', requestId]
+    ? [...originalCommand, ...(startsAnew ? [] : ['--retry-request', requestId])]
     : undefined
   const executable = originalCommand?.[0] ?? resolveOrchestrationCliExecutable()
   // A command forwarded to a paired server keeps its receipt there; else ask the Orca it chose.
@@ -93,16 +95,20 @@ export function orchestrationMutationRecoveryError(
       ? [
           `In a moment, run ${renderCommand(retryCommand)} from this same terminal. --retry-request resends the same message, so it is delivered once; a fresh send would be a second message.`
         ]
-      : unsent
+      : startsAnew
         ? [
-            `Once Orca responds, run ${retryCommand ? renderCommand(retryCommand) : `the same original command with --retry-request ${requestId}`} from this same terminal. --retry-request keeps the same operation identity, so the rerun cannot apply it twice.`
+            `Once Orca responds, run ${retryCommand ? renderCommand(retryCommand) : 'the same original command'} again from this same terminal; no worker was started.`
           ]
-        : [
-            queryCommand
-              ? `Run ${renderCommand(queryCommand)} before retrying.`
-              : `Run ${renderCommand(query)} with the same --pairing-code this command used (it is not repeated here) before retrying.`,
-            retryStep
-          ]),
+        : unsent
+          ? [
+              `Once Orca responds, run ${retryCommand ? renderCommand(retryCommand) : `the same original command with --retry-request ${requestId}`} from this same terminal. --retry-request keeps the same operation identity, so the rerun cannot apply it twice.`
+            ]
+          : [
+              queryCommand
+                ? `Run ${renderCommand(queryCommand)} before retrying.`
+                : `Run ${renderCommand(query)} with the same --pairing-code this command used (it is not repeated here) before retrying.`,
+              retryStep
+            ]),
     ...(readsStdin ? ['Pipe the same input into the retry again; it reads stdin.'] : [])
   ]
   const message = [
