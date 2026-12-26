@@ -34,8 +34,8 @@ function provableOwner(
     return null
   }
   const { ownerProcess, runtimeFence } = record.lease
-  // A server several chats share records no start time: its descendants could be any of them.
-  if (ownerProcess === null || ownerProcess.processStartTimeMs === null) {
+  // A server several chats share records no real start time: its descendants could be any of them.
+  if (!ownerProcess?.processStartTimeMs) {
     return null
   }
   return {

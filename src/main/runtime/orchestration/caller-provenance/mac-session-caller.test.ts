@@ -118,11 +118,15 @@ describe('session record', () => {
     expect(caller).toBeNull()
   })
 
-  it('proves nobody when several chats share the owner, whose start time is not recorded', async () => {
-    const store = await openTestAgentSessionRecordStore(directory)
-    await own(store, { ...owner, processStartTimeMs: null })
-    expect(await resolveMacSessionCaller(store, SESSION, async () => true)).toBeNull()
-  })
+  // Codex shared servers record no start time and ACP ones record 0.
+  it.each([null, 0])(
+    'proves nobody when several chats share the owner, recorded as started at %s',
+    async (processStartTimeMs) => {
+      const store = await openTestAgentSessionRecordStore(directory)
+      await own(store, { ...owner, processStartTimeMs })
+      expect(await resolveMacSessionCaller(store, SESSION, async () => true)).toBeNull()
+    }
+  )
 })
 
 describe.runIf(process.platform === 'darwin')('live processes on macOS', () => {
