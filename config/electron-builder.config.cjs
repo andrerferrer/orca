@@ -576,6 +576,12 @@ module.exports = {
                 const arch = normalizeElectronArchitecture(context.arch)
                 buildProcessQueryMacos({ target: `darwin-${arch}` })
               }
+            ),
+            import('./scripts/native-build/macos/build-caller-peer-macos.mjs').then(
+              ({ buildCallerPeerMacos }) => {
+                const arch = normalizeElectronArchitecture(context.arch)
+                buildCallerPeerMacos({ target: `darwin-${arch}` })
+              }
             )
           ]
         : []),
@@ -928,6 +934,11 @@ module.exports = {
         'orca-process-query',
         context.packager
       )
+      await signMacStandaloneHelper(
+        join(resourcesDir, '..', 'MacOS', 'orca-caller-peer'),
+        'orca-caller-peer',
+        context.packager
+      )
       await packageMacTerminalHost(join(resourcesDir, '..', '..'), context)
     }
     verifyPackagedRustTerminalHostBoots(resourcesDir, {
@@ -1044,7 +1055,7 @@ module.exports = {
       '/Contents/Resources/Orca Menu Bar\\.app(?:/|$)',
       // afterPack signs these with their own entitlements; osx-sign would replace them with entitlementsInherit (#27320).
       '/Contents/Resources/Orca Computer Use\\.app(?:/|$)',
-      '/Contents/MacOS/orca-(notification-status|keyboard-layout|process-footprint|socket-owner|provider-exec|process-query)$',
+      '/Contents/MacOS/orca-(notification-status|keyboard-layout|process-footprint|socket-owner|provider-exec|process-query|caller-peer)$',
       ...macTerminalHostSignIgnore
     ],
     // Assets.car lets macOS 26+ render the layered icon; icon.icns alone freezes in an old bevel.
@@ -1104,6 +1115,10 @@ module.exports = {
       {
         from: 'native/process-query-macos/.build/darwin-${arch}/orca-process-query',
         to: 'MacOS/orca-process-query'
+      },
+      {
+        from: 'native/orca-caller-peer-macos/.build/darwin-${arch}/orca-caller-peer',
+        to: 'MacOS/orca-caller-peer'
       }
     ],
     target: [

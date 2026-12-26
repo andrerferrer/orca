@@ -13,7 +13,7 @@ static bool live_token(audit_token_t *token) {
   return proc_pidpath_audittoken(token, path, sizeof(path)) > 0 && path[0] != '\0';
 }
 
-static bool read_process(pid_t pid, OrcaMacProcessIdentity *out) {
+bool orca_mac_process_identity(int32_t pid, OrcaMacProcessIdentity *out) {
   struct proc_bsdinfo info = {0};
   if (pid <= 1 || proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, sizeof(info)) != sizeof(info) ||
       info.pbi_status == SIDL || info.pbi_status == SSTOP || info.pbi_status == SZOMB ||
@@ -51,7 +51,7 @@ bool orca_mac_peer_observe(int accepted_fd, OrcaMacProcessIdentity host_root,
   bool reached_root = false;
   for (size_t i = 0; i < ORCA_MAC_PEER_MAX_ANCESTORS; i++) {
     OrcaMacProcessIdentity process = {0};
-    if (!read_process(pid, &process)) return false;
+    if (!orca_mac_process_identity(pid, &process)) return false;
     candidate.chain[candidate.count++] = process;
     if (pid == host_root.pid) {
       reached_root = same_process(process, host_root);
@@ -64,7 +64,7 @@ bool orca_mac_peer_observe(int accepted_fd, OrcaMacProcessIdentity host_root,
 
   for (size_t i = 0; i < candidate.count; i++) {
     OrcaMacProcessIdentity current = {0};
-    if (!read_process(candidate.chain[i].pid, &current) ||
+    if (!orca_mac_process_identity(candidate.chain[i].pid, &current) ||
         !same_process(candidate.chain[i], current)) {
       return false;
     }

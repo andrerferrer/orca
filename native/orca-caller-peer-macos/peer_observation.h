@@ -19,6 +19,9 @@ typedef struct {
   OrcaMacProcessIdentity chain[ORCA_MAC_PEER_MAX_ANCESTORS];
 } OrcaMacPeerObservation;
 
+/* False for a process that is gone, stopped or exiting. */
+bool orca_mac_process_identity(int32_t pid, OrcaMacProcessIdentity *out);
+
 /* host_root must come from PTY-owner state; this observation grants no session authority. */
 bool orca_mac_peer_observe(int accepted_fd, OrcaMacProcessIdentity host_root,
                            OrcaMacPeerObservation *out);
